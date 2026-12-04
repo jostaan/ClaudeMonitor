@@ -1,26 +1,45 @@
 name: Build APK
+
 on:
   push:
     branches: [main, master]
   workflow_dispatch:
+
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+
       - name: Giải nén mã nguồn
-        run: unzip -q data.zip -d project
+        run: |
+          unzip -q data.zip -d project
+          ls -la project project/app
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.9
-      - name: Build debug APK
+
+      - name: Build APK (ký bằng keystore cố định, versionCode = số lần chạy)
         working-directory: project
-        run: gradle assembleDebug --no-daemon --stacktrace
+        run: gradle assembleDebug -PvCode=${{ github.run_number }} --no-daemon --stacktrace
+
       - uses: actions/upload-artifact@v4
         with:
           name: ClaudeMonitor-apk
           path: project/app/build/outputs/apk/debug/*.apk
+          retention-days: 30
+          if-no-files-found: error
